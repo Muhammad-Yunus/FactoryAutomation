@@ -43,6 +43,7 @@ interface StationVisualRig {
   wrist: THREE.Group;
   padBorderMat: THREE.LineBasicMaterial;
   padGlowMat: THREE.MeshBasicMaterial;
+  plaqueMat: THREE.MeshBasicMaterial;
   armMat: THREE.MeshStandardMaterial;
   jointMat: THREE.MeshStandardMaterial;
   alertLight: THREE.PointLight | null;
@@ -70,6 +71,28 @@ function detectSoftwareWebGL(): boolean {
   return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
 }
 
+function createSatinRoughnessTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const grain = 195 + Math.floor(Math.random() * 34);
+    img.data[i] = grain;
+    img.data[i + 1] = grain;
+    img.data[i + 2] = grain;
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  return tex;
+}
+
 function createFloorGridTexture(maxAniso: number): THREE.CanvasTexture {
   const size = 512;
   const canvas = document.createElement('canvas');
@@ -77,11 +100,16 @@ function createFloorGridTexture(maxAniso: number): THREE.CanvasTexture {
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#081012';
+  ctx.fillStyle = '#0a1615';
   ctx.fillRect(0, 0, size, size);
 
+  // Subtle diagonal industrial floor grain
+  ctx.fillStyle = 'rgba(28, 62, 56, 0.08)';
+  ctx.fillRect(0, 0, size / 2, size / 2);
+  ctx.fillRect(size / 2, size / 2, size / 2, size / 2);
+
   // Fine sub-grid
-  ctx.strokeStyle = 'rgba(56, 98, 96, 0.16)';
+  ctx.strokeStyle = 'rgba(84, 152, 138, 0.14)';
   ctx.lineWidth = 1;
   const subStep = 64;
   for (let i = 0; i <= size; i += subStep) {
@@ -96,7 +124,7 @@ function createFloorGridTexture(maxAniso: number): THREE.CanvasTexture {
   }
 
   // Primary cell grid
-  ctx.strokeStyle = 'rgba(84, 146, 138, 0.28)';
+  ctx.strokeStyle = 'rgba(104, 178, 162, 0.28)';
   ctx.lineWidth = 1.6;
   ctx.strokeRect(0, 0, size, size);
 
@@ -116,37 +144,28 @@ function createPadGlowTexture(isAlert: boolean, maxAniso: number): THREE.CanvasT
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  const grad = ctx.createRadialGradient(128, 128, 14, 128, 128, 122);
+  ctx.fillStyle = isAlert ? 'rgba(20, 14, 10, 0.92)' : 'rgba(11, 23, 20, 0.92)';
+  ctx.fillRect(0, 0, size, size);
+
+  const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 118);
   if (isAlert) {
-    grad.addColorStop(0, 'rgba(245, 132, 34, 0.68)');
-    grad.addColorStop(0.55, 'rgba(194, 86, 16, 0.25)');
-    grad.addColorStop(1, 'rgba(15, 22, 20, 0.05)');
+    grad.addColorStop(0, 'rgba(255, 140, 36, 0.82)');
+    grad.addColorStop(0.35, 'rgba(220, 104, 22, 0.45)');
+    grad.addColorStop(0.7, 'rgba(118, 46, 10, 0.16)');
+    grad.addColorStop(1, 'rgba(16, 14, 12, 0.0)');
   } else {
-    grad.addColorStop(0, 'rgba(102, 236, 48, 0.52)');
-    grad.addColorStop(0.55, 'rgba(46, 150, 32, 0.22)');
-    grad.addColorStop(1, 'rgba(10, 22, 18, 0.06)');
+    grad.addColorStop(0, 'rgba(98, 236, 62, 0.64)');
+    grad.addColorStop(0.38, 'rgba(56, 184, 52, 0.34)');
+    grad.addColorStop(0.72, 'rgba(24, 92, 46, 0.14)');
+    grad.addColorStop(1, 'rgba(10, 22, 18, 0.0)');
   }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle corner L-brackets
-  ctx.strokeStyle = isAlert ? 'rgba(255, 155, 64, 0.95)' : 'rgba(114, 244, 62, 0.92)';
-  ctx.lineWidth = 4;
-  const m = 8;
-  const len = 30;
-  const corners: Array<[number, number, number, number]> = [
-    [m, m, 1, 1],
-    [size - m, m, -1, 1],
-    [m, size - m, 1, -1],
-    [size - m, size - m, -1, -1],
-  ];
-  for (const [cx, cy, dx, dy] of corners) {
-    ctx.beginPath();
-    ctx.moveTo(cx + dx * len, cy);
-    ctx.lineTo(cx, cy);
-    ctx.lineTo(cx, cy + dy * len);
-    ctx.stroke();
-  }
+  // Subtle recessed inner hairline frame matching reference slate pad
+  ctx.strokeStyle = isAlert ? 'rgba(242, 134, 44, 0.65)' : 'rgba(98, 226, 56, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(10, 10, size - 20, size - 20);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -154,15 +173,15 @@ function createPadGlowTexture(isAlert: boolean, maxAniso: number): THREE.CanvasT
   return tex;
 }
 
-function createPlaqueTexture(text: string, isAlert: boolean, maxAniso: number): THREE.CanvasTexture {
+function createPlaqueTexture(text: string, maxAniso: number): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 280;
   canvas.height = 64;
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, 280, 64);
 
-  ctx.fillStyle = isAlert ? 'rgba(232, 132, 42, 0.95)' : 'rgba(130, 236, 94, 0.95)';
-  ctx.font = '600 23px "JetBrains Mono", monospace';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '600 22px "JetBrains Mono", monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, 140, 32);
@@ -233,25 +252,27 @@ export function FactoryViewport3D({
       const matchesStatus = statusFilter === 'all' || st.status === statusFilter;
       const dimmed = !(matchesZone && matchesStatus);
 
-      rig.armMat.color.setHex(isAlert ? 0xe47922 : 0xa5c4c4);
-      rig.armMat.emissive.setHex(isAlert ? 0x5c2204 : 0x0b1718);
+      rig.armMat.color.setHex(isAlert ? 0xe87b22 : 0x9ac6be);
+      rig.armMat.emissive.setHex(isAlert ? 0x5c2104 : 0x0d211d);
       rig.armMat.opacity = dimmed ? 0.28 : 1;
       rig.armMat.transparent = dimmed;
 
-      rig.jointMat.color.setHex(isAlert ? 0x99420d : 0x263437);
+      rig.jointMat.color.setHex(isAlert ? 0x52240b : 0x1e2e2f);
       rig.jointMat.opacity = dimmed ? 0.3 : 1;
       rig.jointMat.transparent = dimmed;
 
-      rig.padBorderMat.color.setHex(isAlert ? 0xe87f24 : 0x5ce828);
+      rig.padBorderMat.color.setHex(isAlert ? 0xf28426 : 0x62eb34);
+      rig.plaqueMat.color.setHex(isAlert ? 0xee8a34 : 0x8af068);
+      rig.plaqueMat.opacity = dimmed ? 0.35 : 0.95;
       if (glowTexPairRef.current.alert && glowTexPairRef.current.nominal) {
         rig.padGlowMat.map = isAlert
           ? glowTexPairRef.current.alert
           : glowTexPairRef.current.nominal;
         rig.padGlowMat.needsUpdate = true;
       }
-      rig.padGlowMat.opacity = dimmed ? 0.25 : 0.92;
+      rig.padGlowMat.opacity = dimmed ? 0.25 : 0.96;
       if (rig.alertLight) {
-        rig.alertLight.intensity = isAlert && !dimmed ? 2.4 : 0;
+        rig.alertLight.intensity = isAlert && !dimmed ? 2.8 : 0;
       }
     }
   }, [stations, selectedZone, statusFilter]);
@@ -271,11 +292,11 @@ export function FactoryViewport3D({
     const height = container.clientHeight || 620;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x081012);
-    scene.fog = new THREE.FogExp2(0x081012, 0.011);
+    scene.background = new THREE.Color(0x0a1615);
+    scene.fog = new THREE.FogExp2(0x0a1615, 0.0085);
 
-    // Orthographic Isometric Camera for crisp architectural alignment matching reference
-    const frustumSize = 14.5;
+    // Orthographic Isometric Camera aligned identically to reference production layout
+    const frustumSize = 14.2;
     const aspect = width / height;
     const camera = new THREE.OrthographicCamera(
       (-frustumSize * aspect) / 2,
@@ -286,8 +307,8 @@ export function FactoryViewport3D({
       140,
     );
 
-    const INITIAL_CAM_POS = new THREE.Vector3(24, 19.2, 24);
-    const INITIAL_TARGET = new THREE.Vector3(-1.1, 0.35, -0.35);
+    const INITIAL_CAM_POS = new THREE.Vector3(24, 18.8, 24);
+    const INITIAL_TARGET = new THREE.Vector3(-0.35, 0.35, 0.05);
     camera.position.copy(INITIAL_CAM_POS);
     camera.lookAt(INITIAL_TARGET);
 
@@ -297,7 +318,7 @@ export function FactoryViewport3D({
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.12;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = !isSoftwareGl;
@@ -327,12 +348,12 @@ export function FactoryViewport3D({
       controls.update();
     };
 
-    // Three-point Studio Lighting
-    const hemiLight = new THREE.HemisphereLight(0xaad0d8, 0x091113, 1.0);
+    // Three-point Teal-Mint Studio Lighting matching reference atmosphere
+    const hemiLight = new THREE.HemisphereLight(0xccebe4, 0x0b1917, 1.18);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xf6f9f4, 2.0);
-    keyLight.position.set(14, 26, 10);
+    const keyLight = new THREE.DirectionalLight(0xf6fbf9, 2.3);
+    keyLight.position.set(12, 26, 15);
     if (!isSoftwareGl) {
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(1024, 1024);
@@ -345,9 +366,13 @@ export function FactoryViewport3D({
     }
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x6bd49c, 0.85);
-    rimLight.position.set(-16, 10, -14);
+    const rimLight = new THREE.DirectionalLight(0x78d9c4, 1.05);
+    rimLight.position.set(-18, 12, -12);
     scene.add(rimLight);
+
+    const bounceLight = new THREE.DirectionalLight(0x46b878, 0.45);
+    bounceLight.position.set(0, -6, 12);
+    scene.add(bounceLight);
 
     const disposables: Array<{ dispose: () => void }> = [];
     const track = <T extends { dispose: () => void }>(obj: T): T => {
@@ -356,15 +381,16 @@ export function FactoryViewport3D({
     };
 
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const satinRoughTex = track(createSatinRoughnessTexture());
 
     // Factory Grid Floor
     const floorTex = track(createFloorGridTexture(maxAniso));
-    const floorGeo = track(new THREE.PlaneGeometry(84, 84));
+    const floorGeo = track(new THREE.PlaneGeometry(88, 88));
     const floorMat = track(
       new THREE.MeshStandardMaterial({
         map: floorTex,
-        roughness: 0.9,
-        metalness: 0.12,
+        roughness: 0.86,
+        metalness: 0.14,
         polygonOffset: true,
         polygonOffsetFactor: 1,
         polygonOffsetUnits: 1,
@@ -375,54 +401,63 @@ export function FactoryViewport3D({
     floorMesh.receiveShadow = !isSoftwareGl;
     scene.add(floorMesh);
 
-    // Subtle translucent emerald zone lane strips underneath each production line
+    // Translucent emerald bay strips running cleanly behind/under each robot line
     const laneMat = track(
       new THREE.MeshBasicMaterial({
-        color: 0x102820,
+        color: 0x173c30,
         transparent: true,
-        opacity: 0.48,
+        opacity: 0.45,
         depthWrite: false,
       }),
     );
-    const laneGeo = track(new THREE.PlaneGeometry(11.6, 3.35));
-    for (const lz of [-3.7, 0.1, 3.9]) {
+    const laneGeo = track(new THREE.PlaneGeometry(3.3, 11.4));
+    for (const lx of [-3.7, 0.0, 3.7]) {
       const lane = new THREE.Mesh(laneGeo, laneMat);
       lane.rotation.x = -Math.PI / 2;
-      lane.position.set(-0.2, 0.008, lz);
+      lane.position.set(lx + 0.35, 0.009, 0.0);
       scene.add(lane);
     }
 
-    // Shared Industrial Materials
+    // Shared Celadon-Steel Industrial Materials (brighter cool grey-teal matching reference machinery)
     const lightMachineryMat = track(
       new THREE.MeshStandardMaterial({
-        color: 0x9aa6a8,
-        metalness: 0.42,
-        roughness: 0.46,
+        color: 0x99acad,
+        roughnessMap: satinRoughTex,
+        metalness: 0.34,
+        roughness: 0.48,
       }),
     );
     const midSteelMat = track(
       new THREE.MeshStandardMaterial({
-        color: 0x627073,
-        metalness: 0.68,
-        roughness: 0.36,
+        color: 0x5c6e71,
+        roughnessMap: satinRoughTex,
+        metalness: 0.56,
+        roughness: 0.42,
       }),
     );
     const darkFrameMat = track(
       new THREE.MeshStandardMaterial({
-        color: 0x263134,
-        metalness: 0.65,
-        roughness: 0.48,
+        color: 0x223033,
+        metalness: 0.62,
+        roughness: 0.46,
       }),
     );
 
-    // Pad glow textures
+    // Pad glow textures & raised slate plinth
     const nominalGlowTex = track(createPadGlowTexture(false, maxAniso));
     const alertGlowTex = track(createPadGlowTexture(true, maxAniso));
     glowTexPairRef.current = { nominal: nominalGlowTex, alert: alertGlowTex };
 
-    // Shared Robot & Pad Geometries
-    const padPlaneGeo = track(new THREE.PlaneGeometry(2.6, 2.6));
-    const padBorderGeo = track(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.6, 0.02, 2.6)));
+    const padSlabGeo = track(new THREE.BoxGeometry(2.68, 0.055, 2.68));
+    const padSlabMat = track(
+      new THREE.MeshStandardMaterial({
+        color: 0x101c1a,
+        metalness: 0.4,
+        roughness: 0.65,
+      }),
+    );
+    const padPlaneGeo = track(new THREE.PlaneGeometry(2.58, 2.58));
+    const padBorderGeo = track(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.66, 0.04, 2.66)));
     const plaqueGeo = track(new THREE.PlaneGeometry(1.75, 0.4));
 
     const basePlateGeo = track(new THREE.CylinderGeometry(0.5, 0.56, 0.16, 24));
@@ -593,88 +628,102 @@ export function FactoryViewport3D({
       scene.add(grp);
     };
 
-    // Place surrounding automated machinery matching the reference screenshot layout
-    buildDetailedConveyorLine(-0.5, -5.85, 10.6, 0, 5); // Back-left transfer gantry
-    buildDetailedConveyorLine(-5.95, 0.2, 9.6, Math.PI / 2, 4); // Left-side feeder gantry
-    buildDetailedConveyorLine(0.3, 2.0, 9.2, 0, 3); // Mid-floor feeder conveyor track
-    buildLargeCncEnclosure(5.55, 1.35, 0); // Right-side curing/CNC chamber
-    buildFrontStampingUnit(-3.8, 5.75); // Bottom-left stamping/feeder unit
+    // Place surrounding automated machinery aligned to reference layout
+    buildDetailedConveyorLine(-5.95, 0.0, 10.8, Math.PI / 2, 5); // Back-left multi-bay transfer gantry
+    buildDetailedConveyorLine(-1.85, 0.3, 9.6, Math.PI / 2, 3); // Mid-left inner feeder conveyor
+    buildDetailedConveyorLine(1.85, 0.4, 9.2, Math.PI / 2, 3); // Mid-right inner feeder conveyor
+    buildLargeCncEnclosure(2.05, -5.95, Math.PI / 2); // Right-side curing/CNC chamber between T-8R and T-4F
+    buildFrontStampingUnit(3.55, 5.95); // Bottom-left stamping/feeder unit
 
-    // 3x3 Isometric Grid Coordinates matching the 9 Robot Pads
-    const lineZOffsets = [-3.7, 0.1, 3.9];
-    const slotXOffsets = [-3.8, -0.1, 3.6];
+    // 3x3 Isometric Grid Coordinates matching the 9 Robot Pads in reference image:
+    // Line 1 (x=-3.7) -> Line 2 (x=0.0) -> Line 3 (x=+3.7)
+    // Slot 1 (z=+3.7, left/front) -> Slot 2 (z=0.0, mid) -> Slot 3 (z=-3.7, up-right)
+    const lineXOffsets = [-3.7, 0.0, 3.7];
+    const slotZOffsets = [3.7, 0.0, -3.7];
 
     const newRigs = new Map<string, StationVisualRig>();
     const clickableMeshes: THREE.Object3D[] = [];
 
     for (const station of stationsRef.current) {
-      const x = slotXOffsets[station.slotIndex - 1] ?? 0;
-      const z = lineZOffsets[station.lineIndex - 1] ?? 0;
+      const x = lineXOffsets[station.lineIndex - 1] ?? 0;
+      const z = slotZOffsets[station.slotIndex - 1] ?? 0;
       const isAlert = station.status !== 'working';
 
       const cellGroup = new THREE.Group();
       cellGroup.position.set(x, 0, z);
       scene.add(cellGroup);
 
-      // Glowing Pad Base
+      // Raised Dark Slate Plinth Slab
+      const padSlab = new THREE.Mesh(padSlabGeo, padSlabMat);
+      padSlab.position.y = 0.027;
+      padSlab.receiveShadow = !isSoftwareGl;
+      cellGroup.add(padSlab);
+
+      // Glowing Volumetric Radial Pool on Pad
       const padGlowMat = track(
         new THREE.MeshBasicMaterial({
           map: isAlert ? alertGlowTex : nominalGlowTex,
           transparent: true,
-          opacity: 0.92,
+          opacity: 0.96,
           depthWrite: false,
         }),
       );
       const padFill = new THREE.Mesh(padPlaneGeo, padGlowMat);
       padFill.rotation.x = -Math.PI / 2;
-      padFill.position.y = 0.018;
+      padFill.position.y = 0.058;
       cellGroup.add(padFill);
 
       const padBorderMat = track(
         new THREE.LineBasicMaterial({
-          color: isAlert ? 0xe87f24 : 0x5ce828,
+          color: isAlert ? 0xf28426 : 0x62eb34,
         }),
       );
       const padBorder = new THREE.LineSegments(padBorderGeo, padBorderMat);
-      padBorder.position.y = 0.024;
+      padBorder.position.y = 0.042;
       cellGroup.add(padBorder);
 
       // Ground Plaque Label (`Line/ 1 R/ 01`) flush along front-right edge
-      const plaqueTex = track(createPlaqueTexture(station.lineLabel, isAlert, maxAniso));
+      const plaqueTex = track(createPlaqueTexture(station.lineLabel, maxAniso));
       const plaqueMat = track(
         new THREE.MeshBasicMaterial({
           map: plaqueTex,
+          color: isAlert ? 0xee8a34 : 0x8af068,
           transparent: true,
+          opacity: 0.95,
           depthWrite: false,
         }),
       );
       const plaqueMesh = new THREE.Mesh(plaqueGeo, plaqueMat);
       plaqueMesh.rotation.x = -Math.PI / 2;
-      plaqueMesh.position.set(0.35, 0.025, 1.54);
+      plaqueMesh.position.set(1.58, 0.025, 0.2);
+      plaqueMesh.rotation.z = Math.PI / 2;
       cellGroup.add(plaqueMesh);
 
-      // Optional warm point light for alert/warning stations (Z-8X)
+      // Warm point light for alert/warning stations (Z-8X)
       let alertLight: THREE.PointLight | null = null;
       if (station.stationCode === 'Z-8X' || isAlert) {
-        alertLight = new THREE.PointLight(0xff7d1a, isAlert ? 2.4 : 0, 5.5, 1.8);
-        alertLight.position.set(0, 1.4, 0);
+        alertLight = new THREE.PointLight(0xff8420, isAlert ? 2.8 : 0, 5.8, 1.7);
+        alertLight.position.set(0, 1.35, 0);
         cellGroup.add(alertLight);
       }
 
-      // Robot PBR Materials
+      // Robot Satin-Celadon Lacquer / Burnt-Amber PBR Materials
       const armMat = track(
-        new THREE.MeshStandardMaterial({
-          color: isAlert ? 0xe47922 : 0xa5c4c4,
-          emissive: isAlert ? 0x5c2204 : 0x0b1718,
-          metalness: 0.52,
-          roughness: 0.32,
+        new THREE.MeshPhysicalMaterial({
+          color: isAlert ? 0xe87b22 : 0x9ac6be,
+          emissive: isAlert ? 0x5c2104 : 0x0d211d,
+          roughnessMap: satinRoughTex,
+          metalness: 0.28,
+          roughness: 0.36,
+          clearcoat: 0.25,
+          clearcoatRoughness: 0.32,
         }),
       );
       const jointMat = track(
         new THREE.MeshStandardMaterial({
-          color: isAlert ? 0x99420d : 0x263437,
-          metalness: 0.82,
-          roughness: 0.25,
+          color: isAlert ? 0x52240b : 0x1e2e2f,
+          metalness: 0.78,
+          roughness: 0.3,
         }),
       );
 
@@ -768,6 +817,7 @@ export function FactoryViewport3D({
         wrist,
         padBorderMat,
         padGlowMat,
+        plaqueMat,
         armMat,
         jointMat,
         alertLight,
@@ -853,7 +903,12 @@ export function FactoryViewport3D({
           const rig = rigsRef.current.get(st.stationCode);
           if (!rig) continue;
 
-          if (st.status === 'working') {
+          if (st.efficiency === 0 && st.status === 'working') {
+            rig.waist.rotation.y = 0;
+            rig.lowerArm.rotation.x = -0.34;
+            rig.forearm.rotation.x = 1.15;
+            rig.wrist.rotation.y = 0;
+          } else if (st.status === 'working') {
             const speed = 0.65 + (st.efficiency / 100) * 0.85;
             const t = elapsed * speed + rig.phaseOffset;
             rig.waist.rotation.y = Math.sin(t * 0.65) * 0.5;
@@ -901,9 +956,12 @@ export function FactoryViewport3D({
       syncBadges();
     };
     window.addEventListener('resize', handleResize);
+    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(container);
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      resizeObserver.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       cancelAnimationFrame(frameId);
@@ -1035,6 +1093,19 @@ export function FactoryViewport3D({
         </div>
       </div>
 
+      {/* Awaiting External Ingest Banner (auto-hides once real telemetry arrives) */}
+      {overview.totalDevices === 0 && stations.every((s) => s.efficiency === 0) && (
+        <div className="absolute left-1/2 top-4 z-20 -translate-x-1/2">
+          <button
+            type="button"
+            onClick={onOpenConsole}
+            className="flex items-center gap-2 rounded-lg border border-[#63e029]/45 bg-[#122019]/95 px-3.5 py-1.5 text-[11.5px] font-medium text-[#98fa66] shadow-lg transition-colors hover:bg-[#182c22]"
+          >
+            <span>Awaiting external telemetry ingest · Open Console for API Key</span>
+          </button>
+        </div>
+      )}
+
       {/* Left Vertical Navigation Rail */}
       <nav
         aria-label="Viewport Tools"
@@ -1042,8 +1113,12 @@ export function FactoryViewport3D({
       >
         <button
           type="button"
-          onClick={() => onSelectRailTab('home')}
-          title="Factory Overview"
+          onClick={() => {
+            resetCameraFnRef.current?.();
+            setSelectedStationCode(null);
+            onSelectRailTab('home');
+          }}
+          title="Reset View & Clear Filters"
           className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
             activeRailTab === 'home'
               ? 'border-white/60 bg-white/15 text-white'

@@ -11,7 +11,9 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "db:push": "drizzle-kit push",
-    "simulate:ingest": "tsx scripts/simulate-ingest.ts"
+    "simulate:ingest": "tsx scripts/simulate-ingest.ts",
+    "demo:seed": "tsx scripts/simulate-ingest.ts --once",
+    "demo:live": "tsx scripts/simulate-ingest.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

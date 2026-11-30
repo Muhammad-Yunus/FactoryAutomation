@@ -1,4 +1,4 @@
-import { asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import * as schema from '../src/db/schema.ts';
@@ -54,37 +54,38 @@ interface StoredApiKey extends IngestApiKeyInfo {
   createdByUserId: number | null;
 }
 
-const BASELINE_OVERVIEW: Omit<FactoryOverviewData, 'updatedAt'> = {
-  workingHours: 201,
-  steamQuantity: 500.21,
-  staffActive: 24,
-  staffTotal: 30,
-  voltageCurrent: 42,
-  voltageMax: 60,
-  totalDevices: 201,
-  workingDevices: 15,
-  underRepairDevices: 4,
-  toBeRepairedDevices: 5,
-  lp2Completed: 24,
-  lp2Planned: 53,
-  lp3Completed: 56,
-  lp3Planned: 84,
+const EMPTY_OVERVIEW: Omit<FactoryOverviewData, 'updatedAt'> = {
+  workingHours: 0,
+  steamQuantity: 0,
+  staffActive: 0,
+  staffTotal: 0,
+  voltageCurrent: 0,
+  voltageMax: 0,
+  totalDevices: 0,
+  workingDevices: 0,
+  underRepairDevices: 0,
+  toBeRepairedDevices: 0,
+  lp2Completed: 0,
+  lp2Planned: 0,
+  lp3Completed: 0,
+  lp3Planned: 0,
   activeWindowStart: '10:20',
   activeWindowEnd: '10:40',
 };
 
-const BASELINE_STATIONS: Array<Omit<RobotStationData, 'id' | 'updatedAt'>> = [
+// Physical floor station slot topology (zero telemetry until external API ingest arrives)
+const STRUCTURAL_STATION_SLOTS: Array<Omit<RobotStationData, 'id' | 'updatedAt'>> = [
   {
     stationCode: 'R-F3',
     displayName: 'R - F3',
     lineLabel: 'Line/ 1 R/ 01',
     lineIndex: 1,
     slotIndex: 1,
-    efficiency: 74,
+    efficiency: 0,
     status: 'working',
     zoneCode: 'Line/ 3',
-    temperatureC: 42.6,
-    cycleTimeSec: 3.1,
+    temperatureC: 0,
+    cycleTimeSec: 0,
   },
   {
     stationCode: 'Z-7X',
@@ -92,11 +93,11 @@ const BASELINE_STATIONS: Array<Omit<RobotStationData, 'id' | 'updatedAt'>> = [
     lineLabel: 'Line/ 1 R/ 02',
     lineIndex: 1,
     slotIndex: 2,
-    efficiency: 77,
+    efficiency: 0,
     status: 'working',
     zoneCode: 'Line/ 4',
-    temperatureC: 41.8,
-    cycleTimeSec: 2.9,
+    temperatureC: 0,
+    cycleTimeSec: 0,
   },
   {
     stationCode: 'T-9R',
@@ -104,11 +105,11 @@ const BASELINE_STATIONS: Array<Omit<RobotStationData, 'id' | 'updatedAt'>> = [
     lineLabel: 'Line/ 1 R/ 03',
     lineIndex: 1,
     slotIndex: 3,
-    efficiency: 65,
+    efficiency: 0,
     status: 'working',
     zoneCode: 'M/ 7',
-    temperatureC: 45.1,
-    cycleTimeSec: 3.5,
+    temperatureC: 0,
+    cycleTimeSec: 0,
   },
   {
     stationCode: 'C-T2-A',
@@ -116,11 +117,11 @@ const BASELINE_STATIONS: Array<Omit<RobotStationData, 'id' | 'updatedAt'>> = [
     lineLabel: 'Line/ 2 R/ 01',
     lineIndex: 2,
     slotIndex: 1,
-    efficiency: 74,
+    efficiency: 0,
     status: 'working',
     zoneCode: 'M/ 7',
-    temperatureC: 43.2,
-    cycleTimeSec: 3.2,
+    temperatureC: 0,
+    cycleTimeSec: 0,
   },
   {
     stationCode: 'Z-8X',
@@ -128,11 +129,11 @@ const BASELINE_STATIONS: Array<Omit<RobotStationData, 'id' | 'updatedAt'>> = [
     lineLabel: 'Line/ 2 R/ 02',
     lineIndex: 2,
     slotIndex: 2,
-    efficiency: 28,
-    status: 'under_repair',
+    efficiency: 0,
+    status: 'working',
     zoneCode: 'M/ 7',
-    temperatureC: 67.4,
-    cycleTimeSec: 7.8,
+    temperatureC: 0,
+    cycleTimeSec: 0,
   },
   {
     stationCode: 'T-8R',
@@ -140,11 +141,11 @@ const BASELINE_STATIONS: Array<Omit<RobotStationData, 'id' | 'updatedAt'>> = [
     lineLabel: 'Line/ 2 R/ 03',
     lineIndex: 2,
     slotIndex: 3,
-    efficiency: 71,
+    efficiency: 0,
     status: 'working',
     zoneCode: 'M/ 8',
-    temperatureC: 44.0,
-    cycleTimeSec: 3.3,
+    temperatureC: 0,
+    cycleTimeSec: 0,
   },
   {
     stationCode: 'C-T2-B',
@@ -152,11 +153,11 @@ const BASELINE_STATIONS: Array<Omit<RobotStationData, 'id' | 'updatedAt'>> = [
     lineLabel: 'Line/ 3 R/ 01',
     lineIndex: 3,
     slotIndex: 1,
-    efficiency: 59,
+    efficiency: 0,
     status: 'working',
     zoneCode: 'M/ 7',
-    temperatureC: 46.5,
-    cycleTimeSec: 3.8,
+    temperatureC: 0,
+    cycleTimeSec: 0,
   },
   {
     stationCode: 'R-F2',
@@ -164,11 +165,11 @@ const BASELINE_STATIONS: Array<Omit<RobotStationData, 'id' | 'updatedAt'>> = [
     lineLabel: 'Line/ 3 R/ 02',
     lineIndex: 3,
     slotIndex: 2,
-    efficiency: 58,
+    efficiency: 0,
     status: 'working',
     zoneCode: 'M/ 7',
-    temperatureC: 47.1,
-    cycleTimeSec: 3.9,
+    temperatureC: 0,
+    cycleTimeSec: 0,
   },
   {
     stationCode: 'T-4F',
@@ -176,56 +177,11 @@ const BASELINE_STATIONS: Array<Omit<RobotStationData, 'id' | 'updatedAt'>> = [
     lineLabel: 'Line/ 3 R/ 03',
     lineIndex: 3,
     slotIndex: 3,
-    efficiency: 74,
+    efficiency: 0,
     status: 'working',
     zoneCode: 'M/ 8',
-    temperatureC: 42.9,
-    cycleTimeSec: 3.1,
-  },
-];
-
-const BASELINE_LOGS: Array<Omit<TelemetryLogEntry, 'id' | 'createdAt'>> = [
-  {
-    sourceSystem: 'PLC-Line2-Controller',
-    eventTime: '10:00',
-    severity: 'warning',
-    summary: 'Shift start thermal pre-check warning on Line 2 servo rail',
-    payloadJson: { stationCode: 'Z-8X', temperatureC: 58.2 },
-  },
-  {
-    sourceSystem: 'SCADA-Master-Node',
-    eventTime: '10:10',
-    severity: 'nominal',
-    summary: 'Line 1 & Line 3 robotic calibration synchronized',
-    payloadJson: { lp2Completed: 18, lp3Completed: 42 },
-  },
-  {
-    sourceSystem: 'SCADA-Master-Node',
-    eventTime: '10:25',
-    severity: 'nominal',
-    summary: 'Steam manifold pressure stabilized at 500.21 T',
-    payloadJson: { steamQuantity: 500.21, voltageCurrent: 42 },
-  },
-  {
-    sourceSystem: 'PLC-Line2-Controller',
-    eventTime: '10:35',
-    severity: 'warning',
-    summary: 'Z-8X torque drop detected (28% efficiency) — flagged under repair',
-    payloadJson: { stationCode: 'Z-8X', efficiency: 28, status: 'under_repair' },
-  },
-  {
-    sourceSystem: 'SCADA-Master-Node',
-    eventTime: '10:50',
-    severity: 'nominal',
-    summary: 'LP-3 batch target checkpoint reached (56/84 units)',
-    payloadJson: { lp3Completed: 56, lp3Planned: 84 },
-  },
-  {
-    sourceSystem: 'SCADA-Master-Node',
-    eventTime: '11:00',
-    severity: 'nominal',
-    summary: 'End-of-hour shift telemetry snapshot verified',
-    payloadJson: { workingHours: 201, totalDevices: 201 },
+    temperatureC: 0,
+    cycleTimeSec: 0,
   },
 ];
 
@@ -265,19 +221,15 @@ class FactoryStore {
   private memUsers: StoredUser[] = [];
   private memKeys: StoredApiKey[] = [];
   private memOverview: FactoryOverviewData = {
-    ...BASELINE_OVERVIEW,
+    ...EMPTY_OVERVIEW,
     updatedAt: new Date().toISOString(),
   };
-  private memStations: RobotStationData[] = BASELINE_STATIONS.map((s, idx) => ({
+  private memStations: RobotStationData[] = STRUCTURAL_STATION_SLOTS.map((s, idx) => ({
     ...s,
     id: idx + 1,
     updatedAt: new Date().toISOString(),
   }));
-  private memLogs: TelemetryLogEntry[] = BASELINE_LOGS.map((l, idx) => ({
-    ...l,
-    id: idx + 1,
-    createdAt: new Date().toISOString(),
-  }));
+  private memLogs: TelemetryLogEntry[] = [];
   private memSeq = 100;
 
   async init(): Promise<void> {
@@ -303,10 +255,14 @@ class FactoryStore {
         connectionTimeoutMillis: 10000,
       });
 
+      this.pool.on('error', (poolErr) => {
+        console.error('[DB Pool] Unexpected idle client error:', poolErr);
+      });
+
       await this.pool.query('SELECT 1');
       this.db = drizzle(this.pool, { schema });
       await this.ensureSchemaTables();
-      await this.seedBaselineIfEmpty();
+      await this.seedStructuralSlotsIfEmpty();
       this.mode = 'postgresql';
       console.log('[DB] Connected to PostgreSQL with Drizzle ORM.');
     } catch (err) {
@@ -340,20 +296,20 @@ class FactoryStore {
       );
       CREATE TABLE IF NOT EXISTS factory_overview (
         id SERIAL PRIMARY KEY,
-        working_hours DOUBLE PRECISION NOT NULL DEFAULT 201,
-        steam_quantity DOUBLE PRECISION NOT NULL DEFAULT 500.21,
-        staff_active INTEGER NOT NULL DEFAULT 24,
-        staff_total INTEGER NOT NULL DEFAULT 30,
-        voltage_current DOUBLE PRECISION NOT NULL DEFAULT 42,
-        voltage_max DOUBLE PRECISION NOT NULL DEFAULT 60,
-        total_devices INTEGER NOT NULL DEFAULT 201,
-        working_devices INTEGER NOT NULL DEFAULT 15,
-        under_repair_devices INTEGER NOT NULL DEFAULT 4,
-        to_be_repaired_devices INTEGER NOT NULL DEFAULT 5,
-        lp2_completed INTEGER NOT NULL DEFAULT 24,
-        lp2_planned INTEGER NOT NULL DEFAULT 53,
-        lp3_completed INTEGER NOT NULL DEFAULT 56,
-        lp3_planned INTEGER NOT NULL DEFAULT 84,
+        working_hours DOUBLE PRECISION NOT NULL DEFAULT 0,
+        steam_quantity DOUBLE PRECISION NOT NULL DEFAULT 0,
+        staff_active INTEGER NOT NULL DEFAULT 0,
+        staff_total INTEGER NOT NULL DEFAULT 0,
+        voltage_current DOUBLE PRECISION NOT NULL DEFAULT 0,
+        voltage_max DOUBLE PRECISION NOT NULL DEFAULT 0,
+        total_devices INTEGER NOT NULL DEFAULT 0,
+        working_devices INTEGER NOT NULL DEFAULT 0,
+        under_repair_devices INTEGER NOT NULL DEFAULT 0,
+        to_be_repaired_devices INTEGER NOT NULL DEFAULT 0,
+        lp2_completed INTEGER NOT NULL DEFAULT 0,
+        lp2_planned INTEGER NOT NULL DEFAULT 0,
+        lp3_completed INTEGER NOT NULL DEFAULT 0,
+        lp3_planned INTEGER NOT NULL DEFAULT 0,
         active_window_start TEXT NOT NULL DEFAULT '10:20',
         active_window_end TEXT NOT NULL DEFAULT '10:40',
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -365,11 +321,11 @@ class FactoryStore {
         line_label TEXT NOT NULL,
         line_index INTEGER NOT NULL,
         slot_index INTEGER NOT NULL,
-        efficiency INTEGER NOT NULL DEFAULT 70,
+        efficiency INTEGER NOT NULL DEFAULT 0,
         status TEXT NOT NULL DEFAULT 'working',
         zone_code TEXT NOT NULL DEFAULT 'M/ 7',
-        temperature_c DOUBLE PRECISION NOT NULL DEFAULT 44.2,
-        cycle_time_sec DOUBLE PRECISION NOT NULL DEFAULT 3.4,
+        temperature_c DOUBLE PRECISION NOT NULL DEFAULT 0,
+        cycle_time_sec DOUBLE PRECISION NOT NULL DEFAULT 0,
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
       CREATE TABLE IF NOT EXISTS telemetry_ingest_logs (
@@ -384,7 +340,7 @@ class FactoryStore {
     `);
   }
 
-  private async seedBaselineIfEmpty(): Promise<void> {
+  private async seedStructuralSlotsIfEmpty(): Promise<void> {
     if (!this.db) return;
 
     const existingOverview = await this.db
@@ -393,7 +349,7 @@ class FactoryStore {
       .limit(1);
 
     if (existingOverview.length === 0) {
-      await this.db.insert(schema.factoryOverview).values({ ...BASELINE_OVERVIEW });
+      await this.db.insert(schema.factoryOverview).values({ ...EMPTY_OVERVIEW });
     }
 
     const existingStations = await this.db
@@ -402,16 +358,7 @@ class FactoryStore {
       .limit(1);
 
     if (existingStations.length === 0) {
-      await this.db.insert(schema.robotStations).values(BASELINE_STATIONS);
-    }
-
-    const existingLogs = await this.db
-      .select({ id: schema.telemetryIngestLogs.id })
-      .from(schema.telemetryIngestLogs)
-      .limit(1);
-
-    if (existingLogs.length === 0) {
-      await this.db.insert(schema.telemetryIngestLogs).values(BASELINE_LOGS);
+      await this.db.insert(schema.robotStations).values(STRUCTURAL_STATION_SLOTS);
     }
   }
 
@@ -583,17 +530,17 @@ class FactoryStore {
 
   async verifyDbApiKey(keyHash: string): Promise<boolean> {
     if (this.db) {
-      const rows = await this.db
+      const [matched] = await this.db
         .select({ id: schema.ingestApiKeys.id })
         .from(schema.ingestApiKeys)
-        .where(eq(schema.ingestApiKeys.keyHash, keyHash))
+        .where(
+          and(
+            eq(schema.ingestApiKeys.keyHash, keyHash),
+            isNull(schema.ingestApiKeys.revokedAt),
+          ),
+        )
         .limit(1);
-      const activeRows = await this.db
-        .select({ id: schema.ingestApiKeys.id })
-        .from(schema.ingestApiKeys)
-        .where(isNull(schema.ingestApiKeys.revokedAt));
 
-      const matched = activeRows.find((r) => rows.some((x) => x.id === r.id));
       if (!matched) return false;
       await this.db
         .update(schema.ingestApiKeys)
@@ -661,7 +608,7 @@ class FactoryStore {
             activeWindowEnd: overviewRow.activeWindowEnd,
             updatedAt: overviewRow.updatedAt.toISOString(),
           }
-        : { ...BASELINE_OVERVIEW, updatedAt: new Date().toISOString() };
+        : { ...EMPTY_OVERVIEW, updatedAt: new Date().toISOString() };
 
       const stations: RobotStationData[] = stationRows.map((s) => ({
         id: s.id,
@@ -738,6 +685,36 @@ class FactoryStore {
           updatedAt: updated.updatedAt.toISOString(),
         };
       }
+
+      const [inserted] = await this.db
+        .insert(schema.factoryOverview)
+        .values({
+          ...EMPTY_OVERVIEW,
+          activeWindowStart: start,
+          activeWindowEnd: end,
+          updatedAt: new Date(),
+        })
+        .returning();
+
+      return {
+        workingHours: inserted.workingHours,
+        steamQuantity: inserted.steamQuantity,
+        staffActive: inserted.staffActive,
+        staffTotal: inserted.staffTotal,
+        voltageCurrent: inserted.voltageCurrent,
+        voltageMax: inserted.voltageMax,
+        totalDevices: inserted.totalDevices,
+        workingDevices: inserted.workingDevices,
+        underRepairDevices: inserted.underRepairDevices,
+        toBeRepairedDevices: inserted.toBeRepairedDevices,
+        lp2Completed: inserted.lp2Completed,
+        lp2Planned: inserted.lp2Planned,
+        lp3Completed: inserted.lp3Completed,
+        lp3Planned: inserted.lp3Planned,
+        activeWindowStart: inserted.activeWindowStart,
+        activeWindowEnd: inserted.activeWindowEnd,
+        updatedAt: inserted.updatedAt.toISOString(),
+      };
     }
 
     this.memOverview = {
@@ -775,6 +752,12 @@ class FactoryStore {
                 updatedAt: now,
               })
               .where(eq(schema.factoryOverview.id, first.id));
+          } else {
+            await tx.insert(schema.factoryOverview).values({
+              ...EMPTY_OVERVIEW,
+              ...input.overview,
+              updatedAt: now,
+            });
           }
         }
 

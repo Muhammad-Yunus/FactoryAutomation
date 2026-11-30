@@ -211,8 +211,8 @@ export default function App() {
       />
 
       <main className="relative z-10 mx-auto flex min-h-screen max-w-[1680px] flex-col gap-3.5 p-3 sm:p-4 lg:h-screen lg:flex-row lg:overflow-hidden">
-        {/* Left Sidebar Stack (Responsive: 2-col grid on tablet, vertical stack on desktop) */}
-        <aside className="grid w-full shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:w-[248px] lg:flex-col lg:justify-between lg:overflow-y-auto lg:pr-0.5 xl:w-[260px]">
+        {/* Left Sidebar Stack (Responsive: 2-col grid on tablet, uniform-gap full-height column on desktop) */}
+        <aside className="grid w-full shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:h-full lg:w-[252px] lg:flex-col lg:gap-3 lg:overflow-y-auto lg:pr-0.5 xl:w-[264px]">
           <DataOverviewCard
             overview={snapshot.overview}
             highlightedMetric={highlightedMetric}

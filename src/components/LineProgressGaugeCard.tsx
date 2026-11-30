@@ -58,8 +58,8 @@ export function LineProgressGaugeCard({
   const markerAngle = plannedEndDeg;
 
   return (
-    <section className="rounded-xl border border-white/[0.08] bg-[#141b1d]/90 p-2.5 shadow-lg">
-      <div className="mb-0.5 flex items-center justify-between">
+    <section className="flex flex-col rounded-xl border border-white/[0.08] bg-[#141b1d]/90 p-2.5 shadow-lg lg:flex-1 lg:p-3">
+      <div className="mb-1 flex shrink-0 items-center justify-between">
         <div className="flex items-center gap-2">
           <Hourglass className="h-3.5 w-3.5 text-zinc-400" />
           <h2 className="text-[12.5px] font-medium tracking-tight text-zinc-200">{title}</h2>
@@ -82,13 +82,16 @@ export function LineProgressGaugeCard({
       </div>
 
       {showTip && (
-        <p className="mb-1 text-[10px] text-zinc-400">
+        <p className="mb-1 shrink-0 text-[10px] text-zinc-400">
           Live shift unit output vs planned batch target.
         </p>
       )}
 
-      <div className="relative flex flex-col items-center">
-        <svg viewBox="0 0 200 118" className="h-[96px] w-full max-w-[188px] overflow-visible">
+      <div className="relative flex flex-1 flex-col items-center justify-center">
+        <svg
+          viewBox="0 0 200 118"
+          className="h-[96px] w-full max-w-[210px] overflow-visible lg:h-[clamp(96px,11.5vh,132px)]"
+        >
           <defs>
             <linearGradient id={`grad-${title.replace(/\s+/g, '')}`} x1="0%" y1="100%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#46b81c" />
@@ -106,32 +109,38 @@ export function LineProgressGaugeCard({
           />
 
           {/* Thin Orange Planned Arc */}
-          <path
-            d={plannedPath}
-            fill="none"
-            stroke="#d97724"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-          />
+          {planned > completed && (
+            <path
+              d={plannedPath}
+              fill="none"
+              stroke="#d97724"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
+          )}
 
           {/* Thick Green Completed Arc */}
-          <path
-            d={completedPath}
-            fill="none"
-            stroke={`url(#grad-${title.replace(/\s+/g, '')})`}
-            strokeWidth="10"
-            strokeLinecap="round"
-          />
+          {completed > 0 && (
+            <path
+              d={completedPath}
+              fill="none"
+              stroke={`url(#grad-${title.replace(/\s+/g, '')})`}
+              strokeWidth="10"
+              strokeLinecap="round"
+            />
+          )}
 
           {/* Orange Target Triangle Marker */}
-          <g transform={`translate(${markerPos.x}, ${markerPos.y}) rotate(${markerAngle})`}>
-            <polygon
-              points="-4.5,-6 4.5,-6 0,2"
-              fill="#e07b24"
-              stroke="#ffffff"
-              strokeWidth="0.9"
-            />
-          </g>
+          {planned > 0 && (
+            <g transform={`translate(${markerPos.x}, ${markerPos.y}) rotate(${markerAngle})`}>
+              <polygon
+                points="-4.5,-6 4.5,-6 0,2"
+                fill="#e07b24"
+                stroke="#ffffff"
+                strokeWidth="0.9"
+              />
+            </g>
+          )}
 
           {/* Center Numeric Readout */}
           <text

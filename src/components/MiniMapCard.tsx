@@ -18,8 +18,8 @@ export function MiniMapCard({ selectedZone, onSelectZone }: MiniMapCardProps) {
   ];
 
   return (
-    <section className="rounded-xl border border-white/[0.08] bg-[#141b1d]/90 p-2.5 shadow-lg">
-      <div className="mb-1.5 flex items-center justify-between">
+    <section className="flex flex-col rounded-xl border border-white/[0.08] bg-[#141b1d]/90 p-2.5 shadow-lg lg:flex-[1.15_1_0%] lg:p-3">
+      <div className="mb-2 flex shrink-0 items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="flex h-5 w-5 items-center justify-center rounded-[5px] bg-[#5ce026] text-[#091206]">
             <MapPin className="h-3.5 w-3.5 stroke-[2.4]" />
@@ -37,14 +37,15 @@ export function MiniMapCard({ selectedZone, onSelectZone }: MiniMapCardProps) {
       </div>
 
       {showInfo && (
-        <p className="mb-1.5 rounded-lg border border-white/[0.06] bg-[#0e1416] px-2.5 py-1 text-[10.5px] text-zinc-400">
+        <p className="mb-1.5 shrink-0 rounded-lg border border-white/[0.06] bg-[#0e1416] px-2.5 py-1 text-[10.5px] text-zinc-400">
           Select zone M/ 7, M/ 8, Line/ 3, or Line/ 4 to isolate matching robots in 3D view.
         </p>
       )}
 
-      <div className="relative h-[120px] overflow-hidden rounded-[9px] border border-white/[0.06] bg-[#192123]">
+      <div className="relative h-[132px] min-h-[120px] flex-1 overflow-hidden rounded-[9px] border border-white/[0.06] bg-[#192123]">
         <svg
           viewBox="0 0 220 150"
+          preserveAspectRatio="xMidYMid slice"
           className="h-full w-full select-none transition-transform duration-200"
           style={{ transform: `scale(${zoom})`, transformOrigin: 'center center' }}
         >
@@ -57,14 +58,14 @@ export function MiniMapCard({ selectedZone, onSelectZone }: MiniMapCardProps) {
 
           {/* Isometric Floor Grid Lines */}
           <g stroke="#2a3538" strokeWidth="1">
-            <line x1="-10" y1="60" x2="160" y2="-10" />
-            <line x1="0" y1="95" x2="210" y2="5" />
-            <line x1="20" y1="130" x2="240" y2="35" />
-            <line x1="55" y1="160" x2="260" y2="70" />
+            <line x1="-40" y1="74" x2="210" y2="-32" />
+            <line x1="-25" y1="106" x2="250" y2="-12" />
+            <line x1="-5" y1="141" x2="275" y2="20" />
+            <line x1="25" y1="173" x2="295" y2="55" />
 
-            <line x1="20" y1="20" x2="150" y2="165" />
-            <line x1="70" y1="-5" x2="205" y2="145" />
-            <line x1="125" y1="-20" x2="250" y2="115" />
+            <line x1="-10" y1="-12" x2="175" y2="192" />
+            <line x1="45" y1="-32" x2="230" y2="172" />
+            <line x1="100" y1="-48" x2="280" y2="148" />
           </g>
 
           {/* Dark Bay Pads */}

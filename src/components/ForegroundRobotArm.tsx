@@ -32,6 +32,28 @@ function createCastArmBoom(length: number, rBottom: number, rTop: number, depth:
   return geo;
 }
 
+function createAnodizedGrainTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const val = 175 + Math.floor(Math.random() * 55);
+    img.data[i] = val;
+    img.data[i + 1] = val;
+    img.data[i + 2] = val;
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 4);
+  return tex;
+}
+
 export function ForegroundRobotArm() {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
@@ -68,7 +90,7 @@ export function ForegroundRobotArm() {
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.32;
+    renderer.toneMappingExposure = 1.24;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
     renderer.setClearColor(0x000000, 0);
@@ -79,49 +101,60 @@ export function ForegroundRobotArm() {
     scene.environment = envTexture;
     pmremGenerator.dispose();
 
-    // High-contrast studio lighting for matte-black anodized cast metal + machined rim highlights
-    const hemi = new THREE.HemisphereLight(0xd2e4ec, 0x090e10, 0.85);
-    scene.add(hemi);
-
-    const keyLight = new THREE.DirectionalLight(0xf2f7fa, 2.7);
-    keyLight.position.set(4.2, 6.5, 5.0);
-    scene.add(keyLight);
-
-    const rimLight = new THREE.DirectionalLight(0x9bc4d6, 2.1);
-    rimLight.position.set(-5.0, 4.5, -3.5);
-    scene.add(rimLight);
-
-    const matteGunmetal = new THREE.MeshPhysicalMaterial({
-      color: 0x1a2023,
-      metalness: 0.78,
-      roughness: 0.34,
-      clearcoat: 0.25,
-      clearcoatRoughness: 0.3,
-    });
-
-    const darkHousing = new THREE.MeshPhysicalMaterial({
-      color: 0x101416,
-      metalness: 0.72,
-      roughness: 0.44,
-    });
-
-    const machinedTitanium = new THREE.MeshPhysicalMaterial({
-      color: 0x4b555b,
-      metalness: 0.92,
-      roughness: 0.22,
-    });
-
-    const brightSteel = new THREE.MeshStandardMaterial({
-      color: 0xb7c2c8,
-      metalness: 0.96,
-      roughness: 0.16,
-    });
-
     const disposables: Array<{ dispose: () => void }> = [];
     const track = <T extends { dispose: () => void }>(item: T): T => {
       disposables.push(item);
       return item;
     };
+
+    const anodizedGrainTex = track(createAnodizedGrainTexture());
+
+    // High-contrast studio lighting for bead-blasted matte-black anodized metal + silver rim edge
+    const hemi = new THREE.HemisphereLight(0xb8d4dc, 0x070b0c, 0.65);
+    scene.add(hemi);
+
+    const keyLight = new THREE.DirectionalLight(0xf5f9fc, 2.5);
+    keyLight.position.set(4.0, 6.2, 4.6);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xd8e8f0, 3.4);
+    rimLight.position.set(-4.8, 5.2, -3.0);
+    scene.add(rimLight);
+
+    const emeraldBounce = new THREE.DirectionalLight(0x3a8460, 0.55);
+    emeraldBounce.position.set(-3.5, -4.5, 2.5);
+    scene.add(emeraldBounce);
+
+    const matteGunmetal = new THREE.MeshPhysicalMaterial({
+      color: 0x13171a,
+      roughnessMap: anodizedGrainTex,
+      bumpMap: anodizedGrainTex,
+      bumpScale: 0.01,
+      metalness: 0.84,
+      roughness: 0.4,
+      clearcoat: 0.2,
+      clearcoatRoughness: 0.34,
+    });
+
+    const darkHousing = new THREE.MeshPhysicalMaterial({
+      color: 0x0a0d0f,
+      roughnessMap: anodizedGrainTex,
+      metalness: 0.78,
+      roughness: 0.48,
+    });
+
+    const machinedTitanium = new THREE.MeshPhysicalMaterial({
+      color: 0x283035,
+      roughnessMap: anodizedGrainTex,
+      metalness: 0.9,
+      roughness: 0.28,
+    });
+
+    const brightSteel = new THREE.MeshStandardMaterial({
+      color: 0xaab6bc,
+      metalness: 0.96,
+      roughness: 0.18,
+    });
 
     const armRoot = new THREE.Group();
     const updateArmAnchor = (w: number, h: number) => {
@@ -180,6 +213,14 @@ export function ForegroundRobotArm() {
     drumBezel.position.set(0.58, 0.68, 0.56);
     waistGroup.add(drumBezel);
 
+    const drumInnerCap = new THREE.Mesh(
+      track(new THREE.TorusGeometry(0.27, 0.03, 14, 28)),
+      darkHousing,
+    );
+    drumInnerCap.rotation.y = 0.62 + Math.PI / 2;
+    drumInnerCap.position.set(0.62, 0.68, 0.59);
+    waistGroup.add(drumInnerCap);
+
     // 3. Sculpted Cast-Metal Lower Boom (angled up-left)
     const lowerArmPivot = new THREE.Group();
     lowerArmPivot.position.set(0.02, 0.82, 0.06);
@@ -196,6 +237,15 @@ export function ForegroundRobotArm() {
     );
     ribChannel.position.set(0, 1.02, 0);
     lowerArmPivot.add(ribChannel);
+
+    // Subtle machined side bolt bosses on upper cast boom
+    const sideBossGeo = track(new THREE.CylinderGeometry(0.075, 0.075, 0.58, 16));
+    for (const by of [0.65, 1.4]) {
+      const boss = new THREE.Mesh(sideBossGeo, machinedTitanium);
+      boss.rotation.x = Math.PI / 2;
+      boss.position.set(0.14, by, 0);
+      lowerArmPivot.add(boss);
+    }
 
     // 4. Heavy Elbow Drum Joint
     const elbowPivot = new THREE.Group();
@@ -272,7 +322,7 @@ export function ForegroundRobotArm() {
     gripperYoke.position.set(0, 0.2, 0);
     wristPivot.add(gripperYoke);
 
-    const fingerPlateGeo = track(new THREE.BoxGeometry(0.04, 0.56, 0.12));
+    const fingerPlateGeo = track(new THREE.BoxGeometry(0.036, 0.56, 0.11));
     const linkageRodGeo = track(new THREE.CylinderGeometry(0.018, 0.018, 0.52, 8));
     for (const side of [-1, 1]) {
       const fGroup = new THREE.Group();

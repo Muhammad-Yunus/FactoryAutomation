@@ -91,12 +91,19 @@ export function IntegrationConsoleModal({
 
   async function handleRevokeKey(id: number) {
     setError(null);
-    const res = await fetch(`/api/keys/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/keys/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? 'Failed to revoke API key');
+        return;
+      }
       await loadKeys();
+    } catch {
+      setError('Failed to revoke API key');
     }
   }
 
@@ -254,8 +261,10 @@ export function IntegrationConsoleModal({
                   {simCommand}
                 </pre>
                 <p className="mt-2 text-[11px] text-zinc-400">
-                  Endpoint: <code className="text-zinc-200">POST /api/ingest/telemetry</code>{' '}
-                  with header <code className="text-zinc-200">x-api-key: &lt;KEY&gt;</code>.
+                  Append <code className="text-zinc-200">--once</code> to seed initial shift
+                  telemetry and exit, or omit it to stream live updates. Endpoint:{' '}
+                  <code className="text-zinc-200">POST /api/ingest/telemetry</code> with header{' '}
+                  <code className="text-zinc-200">x-api-key: &lt;KEY&gt;</code>.
                   {envKeyConfigured ? ' Environment INGEST_API_KEY is also active.' : ''}
                 </p>
               </div>

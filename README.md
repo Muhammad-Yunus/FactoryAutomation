@@ -163,10 +163,14 @@ Open `http://localhost:3000`. On first launch, create the initial administrator 
 
 ### 5. Simulate External Telemetry Ingestion
 
-Open **System Console** (top-right button or left rail Sliders icon) to generate an Ingest API Key, then run the standalone external simulator:
+On first launch, the dashboard starts idle (`0` metrics) because **zero dummy data is seeded by the backend or browser**. Open **System Console** (top-right button or left rail Sliders icon) to generate an Ingest API Key, then push demo telemetry strictly through the external Ingest API:
 
 ```bash
-npx tsx scripts/simulate-ingest.ts --key=fa_live_your_generated_key --url=http://localhost:3000
+# Seed initial shift baseline once and exit
+npm run demo:seed -- --key=fa_live_your_generated_key --url=http://localhost:3000
+
+# Or seed baseline + stream live cycles continuously
+npm run demo:live -- --key=fa_live_your_generated_key --url=http://localhost:3000
 ```
 
 ### 6. Build & Type-Check for Production

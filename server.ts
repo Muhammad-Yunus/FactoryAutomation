@@ -182,8 +182,12 @@ async function bootstrapServer(): Promise<void> {
   });
 
   io.on('connection', async (socket) => {
-    const snapshot = await factoryStore.getSnapshot();
-    socket.emit('factory:snapshot', snapshot);
+    try {
+      const snapshot = await factoryStore.getSnapshot();
+      socket.emit('factory:snapshot', snapshot);
+    } catch (err) {
+      console.error('[Socket.IO] Failed to load initial snapshot:', err);
+    }
   });
 
   // Health endpoint (non-sensitive operational metadata)
@@ -415,7 +419,7 @@ async function bootstrapServer(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
-    app.get('/{*splat}', (_req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
@@ -429,6 +433,14 @@ async function bootstrapServer(): Promise<void> {
     });
     app.use(vite.middlewares);
   }
+
+  // Centralized JSON error handler (prevents raw stack leakage in production)
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('[Factory Automation] Unhandled request error:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
 
   const port = Number.parseInt(process.env.PORT ?? '3000', 10) || 3000;
   httpServer.listen(port, '0.0.0.0', () => {
