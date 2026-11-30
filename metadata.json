@@ -1,0 +1,6 @@
+{
+  "name": "Factory Automation",
+  "description": "Real-time industrial production line monitoring dashboard with 3D digital twin factory floor, PostgreSQL + Drizzle ORM persistence, Socket.IO synchronization, and separated user & ingest API key authentication.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
